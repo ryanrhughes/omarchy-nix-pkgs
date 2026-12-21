@@ -1,8 +1,8 @@
 # Omarchy Nix packages
 
 An independent collection of Nix packages for [Omarchy NixOS](https://github.com/ryanrhughes/omarchy-nixos).
-It includes [Omawrite](https://github.com/omacom/omawrite), a Markdown editor, and
-[Omareel](https://github.com/omacom/omareel), a screen recorder and editor for Hyprland.
+Each [package](packages) has its own recipe and smoke test. Cinque chooses which apps ship
+on the desktop and offline ISO. You can also use the collection directly on Linux with Nix.
 
 ## Use the collection
 
@@ -11,6 +11,40 @@ Cinque registers `omarchy-pkgs` with a pinned revision. On another system, regis
 ```sh
 nix registry add omarchy-pkgs github:ryanrhughes/omarchy-nix-pkgs
 ```
+
+Try an app without installing it, or add it to your user profile.
+
+```sh
+nix run omarchy-pkgs#omacalc
+nix profile add omarchy-pkgs#omaview
+```
+
+| Task | Names in the registry |
+| --- | --- |
+| Files, writing and PDFs | `folio`, `plain`, `omawrite`, `signed` |
+| Calculator and presentations | `omacalc`, `hype` |
+| Images, video and screenshots | `omaview`, `omacut`, `omasnap`, `monologue`, `omareel` |
+| Themes and local models | `aether`, `fantasi`, `flowtunes` |
+| Terminal, networking and remote desktop | `ttfx`, `omarchy-speedtest`, `gliff` |
+
+The recipes target x86_64 and ARM64 Linux, except Gliff, which targets x86_64.
+The smoke tests run locally on the builder's architecture. Evaluating ARM64 on an
+x86_64 builder checks the package definitions only.
+
+## Desktop requirements
+
+- **Omasnap** edits local images independently. Live capture needs a compatible
+  Hyprland session with `hyprctl`. **Gliff** uses Hyprland and SSH.
+- **Monologue** needs a camera and a PulseAudio-compatible audio server for recording.
+  Graphical file pickers rely on the session's desktop portal.
+- **Aether** can generate themes independently. Applying an Omarchy theme requires
+  the desktop. Update the app through Nix.
+- **Fantasi and Flowtunes** use Omarchy's local model tools and a configured image
+  or music model. The packages do not download model weights.
+- **Phone** uses the [Android control server](packages/omarchy-android-control).
+  `nix build omarchy-pkgs#omarchy-android-control` produces Android bytecode
+  under `result/share/omarchy-android-control/`. Cinque supplies the Phone client
+  and launchers.
 
 ## Write with Omawrite
 
@@ -55,17 +89,22 @@ and file dialogs. The application still reports 0.5.0.
 ## Add a package
 
 Create `packages/<name>/package.nix` as a function that accepts Nixpkgs dependencies and returns a derivation.
-Include `meta.description`, `meta.mainProgram` and `meta.platforms`. The flake discovers each directory automatically.
+Set `meta.description`, `meta.platforms` and, for a runnable program, `meta.mainProgram`.
+Add `packages/<name>/check.nix` with an argument named after the package. Test the installed
+program in isolation, using synthetic inputs where practical. See the [Omawrite test](packages/omawrite/check.nix).
+The flake discovers the package and its check together.
 For example, to test a new package named `example` from this checkout, run
 
 ```sh
 git add packages/example
-nix build .#example
+nix build .#example .#checks.x86_64-linux.example-smoke --no-link
 nix flake check
 ```
 
-The flake exports `packages` for x86_64-linux and aarch64-linux. The default overlay exposes
-`pkgs.omarchyPkgs.omareel` and `pkgs.omarchyPkgs.omawrite` built with the caller's Nixpkgs. This is useful when matching a host's Hyprland version.
+The default overlay exposes the same recipes under `pkgs.omarchyPkgs` using the caller's
+Nixpkgs. Keep this repository's Nixpkgs pin aligned with Cinque when updating the offline image.
+Cinque's [project map](https://github.com/ryanrhughes/omarchy-nixos/blob/main/docs/project-map.md#where-to-edit)
+covers catalog names, default apps and integration checks.
 
 `nix flake check` builds the packages for the current system. The [Omareel check](packages/omareel/check.nix)
 opens the launcher and editor offscreen and exports a synthetic clip. It checks the decoded color and frame count

@@ -25,14 +25,14 @@
       checks = lib.mapAttrs (
         system: apps:
         apps
-        // {
-          omareel-smoke = nixpkgs.legacyPackages.${system}.callPackage ./packages/omareel/check.nix {
-            inherit (apps) omareel;
-          };
-          omawrite-smoke = nixpkgs.legacyPackages.${system}.callPackage ./packages/omawrite/check.nix {
-            inherit (apps) omawrite;
-          };
-        }
+        // lib.mapAttrs' (
+          name: package:
+          lib.nameValuePair "${name}-smoke" (
+            nixpkgs.legacyPackages.${system}.callPackage (./packages + "/${name}/check.nix") {
+              ${name} = package;
+            }
+          )
+        ) apps
       ) packages;
       overlays.default = final: _: { omarchyPkgs = packagesFor final; };
     };
