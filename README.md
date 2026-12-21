@@ -71,6 +71,14 @@ including the generated configuration needed by the headers, and the patched
 Linux source with its configuration. Standard dependencies come from nixpkgs.
 Custom patches or a different nixpkgs revision can produce a different store path.
 
+[GitHub Actions](.github/workflows/kernel.yml) checks kernel, flake and cache
+changes on `main`. It restores an existing release with local builds disabled.
+For a new kernel it builds and smoke-tests the package, then signs and verifies
+the NARs before publishing. Manual dispatch runs the same checks. The
+`kernel-cache` environment allows only `main` to access `KERNEL_CACHE_SIGNING_KEY`.
+Keep the private key out of Git. Update the trusted public key in consumers
+as part of a planned key rotation.
+
 To update Linux, review the kernel.org hash, Omarchy revision, release, patch order
 and driver fixes together. Build all three outputs and run the [smoke test](packages/linux-omarchy/check.nix).
 Keep the flake lock aligned with Cinque. Retain existing release tags for older

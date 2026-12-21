@@ -1,12 +1,36 @@
 #!/usr/bin/env bash
-# Limit cache access to a kernel build. The Nix daemon keeps its normal policy.
+# Only this Nix command trusts the kernel cache. Never change daemon settings.
 set -euo pipefail
-kernel=${1:-.#linux-omarchy}
-public_key=$(cat "$(dirname "$0")/public-key")
-out=$(nix eval --raw --no-write-lock-file "$kernel.outPath")
+if (( $# > 1 )); then
+  echo 'usage: fetch [FLAKE#nixosConfigurations.HOST.config]' >&2
+  exit 2
+fi
+target=${1:-.#linux-omarchy}
+kernel=$target
+if (( $# )); then kernel="$target.system.build.kernel"; fi
+
+# A host only needs headers for out-of-tree drivers. Leave other kernels alone.
+plan=$(nix eval --no-write-lock-file --json "$target" --apply '
+  value:
+  let
+    host = value ? boot.kernelPackages;
+    k = if host then value.system.build.kernel else value;
+  in
+  if (k.pname or null) != "linux-omarchy" then null else {
+    out = k.outPath;
+    modules = k.modules.outPath;
+    dev = if host && value.boot.extraModulePackages == [] then null else k.dev.outPath;
+  }')
+[[ $plan != null ]] || exit 0
+out=$(jq -er .out <<<"$plan")
+modules=$(jq -er .modules <<<"$plan")
+dev=$(jq -r '.dev // empty' <<<"$plan")
+[[ -e $out && -e $modules && ( -z $dev || -e $dev ) ]] && exit 0
+
 hash=${out##*/}
 [[ $hash =~ ^([0-9a-z]{32})-linux-omarchy- ]] || exit 1
 url="https://github.com/ryanrhughes/omarchy-nix-pkgs/releases/download/kernel-${BASH_REMATCH[1]}"
+public_key=$(cat "$(dirname "$0")/public-key")
 nix build --no-link --no-write-lock-file --max-jobs 0 --builders '' \
   --extra-substituters "$url" --extra-trusted-public-keys "$public_key" \
-  "$kernel^out,modules,dev"
+  "$kernel^out,modules${dev:+,dev}"

@@ -1,0 +1,62 @@
+name: Omarchy kernel
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - flake.nix
+      - flake.lock
+      - packages/linux-omarchy/**
+      - kernel-cache/**
+      - .github/workflows/kernel.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kernel-cache
+  cancel-in-progress: false
+
+jobs:
+  kernel:
+    if: github.repository == 'ryanrhughes/omarchy-nix-pkgs' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: kernel-cache
+    permissions:
+      contents: write
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31
+      - name: Look up this exact kernel
+        id: cache
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          out=$(nix eval --raw .#linux-omarchy.outPath)
+          hash=${out##*/}
+          if gh release view "kernel-${hash%%-*}" >/dev/null; then
+            echo 'found=true' >> "$GITHUB_OUTPUT"
+            ./kernel-cache/fetch
+          fi
+      - name: Make room for a source build
+        if: steps.cache.outputs.found != 'true'
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup
+      - name: Build and check the image, modules and headers
+        run: nix build --no-link -L .#checks.x86_64-linux.linux-omarchy-smoke
+      - name: Sign and verify the Nix archives
+        if: steps.cache.outputs.found != 'true'
+        env:
+          SIGNING_KEY: ${{ secrets.KERNEL_CACHE_SIGNING_KEY }}
+        run: |
+          key=$SIGNING_KEY
+          unset SIGNING_KEY
+          ./kernel-cache/pack "$RUNNER_TEMP/release" <<< "$key"
+      - name: Publish the signed cache and corresponding source
+        if: steps.cache.outputs.found != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./kernel-cache/publish "$RUNNER_TEMP/release"
