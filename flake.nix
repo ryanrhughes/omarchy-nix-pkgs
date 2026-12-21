@@ -29,6 +29,9 @@
           omareel-smoke = nixpkgs.legacyPackages.${system}.callPackage ./packages/omareel/check.nix {
             inherit (apps) omareel;
           };
+          omawrite-smoke = nixpkgs.legacyPackages.${system}.callPackage ./packages/omawrite/check.nix {
+            inherit (apps) omawrite;
+          };
         }
       ) packages;
       overlays.default = final: _: { omarchyPkgs = packagesFor final; };
