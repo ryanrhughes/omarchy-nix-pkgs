@@ -27,7 +27,7 @@ nix profile add omarchy-pkgs#omaview
 | Themes and local models | `aether`, `fantasi`, `flowtunes` |
 | Terminal, networking and remote desktop | `ttfx`, `omarchy-speedtest`, `gliff` |
 
-The recipes target x86_64 and ARM64 Linux, except Gliff, which targets x86_64.
+The desktop apps target x86_64 and ARM64 Linux, except Gliff, which targets x86_64.
 The smoke tests run locally on the builder's architecture. Evaluating ARM64 on an
 x86_64 builder checks the package definitions only.
 
@@ -54,8 +54,13 @@ hardware drivers. Adding a kernel to a user profile cannot change the boot menu.
 
 Build the kernel, modules and headers from the registry with
 `nix build --no-link 'omarchy-pkgs#linux-omarchy^out,modules,dev'`.
-To download the signed build with compilation disabled, run this from a checkout
-at the desired revision as a trusted Nix user.
+To download all three outputs with compilation disabled, run
+`nix run omarchy-pkgs#fetch-kernel` as a trusted Nix user. The helper uses the
+collection's pinned kernel even when run outside a checkout. On an older
+installation, use a reviewed commit in place of the registry alias, for example
+`sudo nix run github:ryanrhughes/omarchy-nix-pkgs/REVISION#fetch-kernel`.
+
+To verify the downloaded build from the same checkout, run
 
 ```sh
 cat kernel-cache/public-key

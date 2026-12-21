@@ -4,7 +4,7 @@
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
   outputs =
-    { nixpkgs, ... }:
+    { self, nixpkgs, ... }:
     let
       inherit (nixpkgs) lib;
       packagesFor =
@@ -30,6 +30,11 @@
     in
     {
       inherit packages;
+      apps.x86_64-linux.fetch-kernel = {
+        type = "app";
+        program = "${self}/kernel-cache/fetch";
+        meta.description = "Download the signed Omarchy kernel, modules and headers without compiling";
+      };
       checks = lib.mapAttrs (
         system: apps:
         apps
