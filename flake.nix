@@ -9,10 +9,18 @@
       inherit (nixpkgs) lib;
       packagesFor =
         pkgs:
-        lib.filterAttrs (_: pkg: lib.meta.availableOn pkgs.stdenv.hostPlatform pkg) (
-          lib.packagesFromDirectoryRecursive {
+        let
+          recipes = lib.packagesFromDirectoryRecursive {
             inherit (pkgs) callPackage;
             directory = ./packages;
+          };
+        in
+        lib.filterAttrs (_: pkg: lib.meta.availableOn pkgs.stdenv.hostPlatform pkg) (
+          recipes
+          // {
+            # Preserve buildLinux.override for NixOS boot.kernelPatches.
+            # callPackage would replace it with the recipe's { pkgs } arguments.
+            linux-omarchy = import ./packages/linux-omarchy/package.nix { inherit pkgs; };
           }
         );
 

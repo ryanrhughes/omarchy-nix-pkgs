@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Limit cache access to a kernel build. The Nix daemon keeps its normal policy.
+set -euo pipefail
+kernel=${1:-.#linux-omarchy}
+public_key=$(cat "$(dirname "$0")/public-key")
+out=$(nix eval --raw --no-write-lock-file "$kernel.outPath")
+hash=${out##*/}
+[[ $hash =~ ^([0-9a-z]{32})-linux-omarchy- ]] || exit 1
+url="https://github.com/ryanrhughes/omarchy-nix-pkgs/releases/download/kernel-${BASH_REMATCH[1]}"
+nix build --no-link --no-write-lock-file --max-jobs 0 --builders '' \
+  --extra-substituters "$url" --extra-trusted-public-keys "$public_key" \
+  "$kernel^out,modules,dev"

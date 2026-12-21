@@ -46,6 +46,37 @@ x86_64 builder checks the package definitions only.
   under `result/share/omarchy-android-control/`. Cinque supplies the Phone client
   and launchers.
 
+## Omarchy kernel
+
+The x86_64 [recipe](packages/linux-omarchy/package.nix) builds Linux with the pinned
+Omarchy patches and NixOS module signing. Cinque selects the kernel, initrd and
+hardware drivers. Adding a kernel to a user profile cannot change the boot menu.
+
+Build the kernel, modules and headers from the registry with
+`nix build --no-link 'omarchy-pkgs#linux-omarchy^out,modules,dev'`.
+To download the signed build with compilation disabled, run this from a checkout
+at the desired revision as a trusted Nix user.
+
+```sh
+cat kernel-cache/public-key
+./kernel-cache/fetch
+nix build --no-link .#checks.x86_64-linux.linux-omarchy-smoke
+```
+
+Verify the [public key](kernel-cache/public-key) against a trusted revision first.
+The fetch command adds the key only for this kernel build. It leaves system trust
+settings unchanged. The [releases](https://github.com/ryanrhughes/omarchy-nix-pkgs/releases)
+are keyed by the kernel output's store hash. Each contains four signed NARs,
+including the generated configuration needed by the headers, and the patched
+Linux source with its configuration. Standard dependencies come from nixpkgs.
+Custom patches or a different nixpkgs revision can produce a different store path.
+
+To update Linux, review the kernel.org hash, Omarchy revision, release, patch order
+and driver fixes together. Build all three outputs and run the [smoke test](packages/linux-omarchy/check.nix).
+Keep the flake lock aligned with Cinque. Retain existing release tags for older
+installations. A signature from this cache authenticates Nix store contents.
+UEFI Secure Boot and driver signing remain separate host policies.
+
 ## Write with Omawrite
 
 Cinque includes Omawrite by default. Open a Markdown file with `omawrite notes.md`.
